@@ -9,9 +9,12 @@
   }
   .container {
     display: flex;
-    justify-content: center; /* Center the content horizontally */
-    align-items: left; /* Center the content vertically */
-    margin-right: 40px
+    justify-content: flex-start; /* sits at the left, above the data panels */
+    align-items: flex-start;
+    margin-bottom: 18px;
+  }
+  .container pre {
+    margin: 0 0 0 -2ch; /* the box is drawn two characters in; pull it flush with the panels */
   }
   .ascii-animation {
     font-family: monospace;
@@ -61,9 +64,6 @@
 {% include data-haul.html %}
 </div>
 <div class="stage-side">
-{% include home-tables.html %}
-</div>
-</div>
 <div class="container">
   <div>
     <pre>
@@ -92,6 +92,9 @@
     <span>▊▊▊▊▊▊▊▊▊▊<span class="white">⎕⎕⎕⎕⎕⎕⎕⎕</span>▊▊▊▊</span><br>
 
   </div>
+</div>
+{% include home-tables.html %}
+</div>
 </div>
 <script>
   const rows = document.querySelectorAll('.ascii-animation span');

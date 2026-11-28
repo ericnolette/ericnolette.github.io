@@ -340,7 +340,10 @@ transition:color .2s;
 
     // sizes that depend on the room available and on what the tables currently hold
     function measure(){
-      var room = host.parentNode.clientWidth || PAGE + (pages.length - 1) * SLOT;
+      // ask for the full width first, then see how much the layout actually gives
+      var full = PAGE + (pages.length - 1) * SLOT;
+      row.style.width = full + 'px';
+      var room = host.clientWidth || full;
       w = Math.max(220, Math.min(PAGE, room - (pages.length - 1) * SLOT));
       host.style.setProperty('--flip-w', w + 'px');
       var tall = 0;
