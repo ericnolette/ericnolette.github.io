@@ -1,4 +1,15 @@
 <!-- The home page's data tables, shown as pages you flip through. To add one: a data-tab block here, a dataTable() below. -->
+<style>
+/* the sun page's name is neon yellow, open or folded */
+#home-tables [data-tab="sun"] .data-page-tab{
+color:#E6FF00;
+/* a thin dark edge keeps it readable on the light theme's white page */
+text-shadow:0 0 1px #5d6600,0 0 1px #5d6600;
+}
+html[data-theme="dark"] #home-tables [data-tab="sun"] .data-page-tab{
+text-shadow:0 0 5px rgba(230,255,0,.75),0 0 12px rgba(230,255,0,.4);
+}
+</style>
 <div id="home-tables">
 <div data-tab="sun">
 {% include sun-table.html %}
