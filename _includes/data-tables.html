@@ -20,8 +20,23 @@ dataTable() returns the table, so more rows can be added later with .add({ label
 Moving the pointer over a table shakes the characters near it; the further from the pointer,
 the less they move. RADIUS and JITTER below set the reach and strength. While the pointer is
 over a table its text is split into one element per character, and put back when it leaves.
+
+Tabs: wrap each table in an element with a data-tab name, then call dataTabs() on the parent.
+One table shows at a time and the names become a row of tabs above it:
+
+  <div id="my-tabs">
+    <div data-tab="first"><div id="my-table"></div></div>
+    <div data-tab="second"><div id="other-table"></div></div>
+  </div>
+  <script>
+  dataTable('my-table', { ... });
+  dataTable('other-table', { ... });
+  dataTabs('my-tabs');
+  </script>
 -->
 <style>
+html{--data-line:#e8e8e8;}
+html[data-theme="dark"]{--data-line:#1B262B;}
 .data-fig{margin:32px 0 24px;position:relative;width:max-content;max-width:100%;}
 .data-caption{
 font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
@@ -30,9 +45,8 @@ color:#7a7f85;
 margin-bottom:12px;
 }
 .data-table{
---data-line:#e8e8e8;
 display:grid;
-grid-template-columns:max-content minmax(30ch,max-content);
+grid-template-columns:max-content minmax(30ch,1fr);
 width:max-content;
 max-width:100%;
 margin:0;
@@ -42,7 +56,6 @@ font-size:12px;
 line-height:1.5;
 font-variant-numeric:tabular-nums;
 }
-html[data-theme="dark"] .data-table{--data-line:#1B262B;}
 .data-table dt,
 .data-table dd{
 margin:0;
@@ -52,6 +65,39 @@ border-bottom:1px solid var(--data-line);
 .data-table dt{padding-right:36px;font-weight:normal;color:#7a7f85;}
 .data-table .data-accent{color:#ff9933;}
 .data-fig .data-ch{display:inline-block;}
+
+.data-tabs{width:max-content;max-width:100%;margin:32px 0 24px;}
+.data-tabbar{
+display:flex;
+flex-wrap:wrap;
+gap:0 22px;
+margin-bottom:22px;
+border-bottom:1px solid var(--data-line);
+font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+font-size:12px;
+line-height:1.5;
+}
+.data-tab{
+font:inherit;
+color:#7a7f85;
+background:none;
+border:0;
+border-bottom:1px solid transparent;
+border-radius:0;
+margin:0 0 -1px;
+padding:0 0 8px;
+cursor:pointer;
+}
+.data-tab:hover{color:#ff9933;}
+.data-tab[aria-selected="true"]{color:inherit;border-bottom-color:currentColor;}
+.data-tab:focus-visible{outline:1px dashed currentColor;outline-offset:3px;}
+/* every table sits in the same spot, so the block keeps one size as you click through */
+.data-tabpanels{display:grid;}
+.data-tabpanels > *{grid-area:1 / 1;min-width:0;}
+.data-tabpanels > .data-tab-off{visibility:hidden;}
+/* tables in tabs all take the width of the widest one, so their rules line up with the tab row */
+.data-tabs .data-fig{margin:0;width:auto;}
+.data-tabs .data-table{width:auto;}
 </style>
 
 <script>
@@ -185,6 +231,61 @@ border-bottom:1px solid var(--data-line);
         .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     }
     return table;
+  };
+
+  // Turn the children of an element that carry a data-tab name into tabs.
+  window.dataTabs = function(id){
+    var host = document.getElementById(id);
+    if (!host) return null;
+    var panels = Array.prototype.slice.call(host.children).filter(function(el){ return el.hasAttribute('data-tab'); });
+    if (!panels.length) return null;
+
+    var bar = document.createElement('div'), box = document.createElement('div');
+    host.classList.add('data-tabs');
+    bar.className = 'data-tabbar';
+    bar.setAttribute('role', 'tablist');
+    bar.setAttribute('aria-label', host.getAttribute('aria-label') || 'Data tables');
+    box.className = 'data-tabpanels';
+    host.appendChild(bar);
+    host.appendChild(box);
+
+    var tabs = panels.map(function(panel, i){
+      var tab = document.createElement('button');
+      tab.type = 'button';
+      tab.className = 'data-tab';
+      tab.id = id + '-tab-' + i;
+      tab.textContent = panel.getAttribute('data-tab');
+      tab.setAttribute('role', 'tab');
+      panel.id = panel.id || id + '-panel-' + i;
+      tab.setAttribute('aria-controls', panel.id);
+      panel.setAttribute('role', 'tabpanel');
+      panel.setAttribute('aria-labelledby', tab.id);
+      tab.addEventListener('click', function(){ show(i); });
+      bar.appendChild(tab);
+      box.appendChild(panel);
+      return tab;
+    });
+    function show(n, focus){
+      tabs.forEach(function(tab, i){
+        tab.setAttribute('aria-selected', i === n ? 'true' : 'false');
+        tab.tabIndex = i === n ? 0 : -1;
+        panels[i].classList.toggle('data-tab-off', i !== n);
+      });
+      if (focus) tabs[n].focus();
+    }
+    // arrow keys step through the tabs, Home and End jump to the ends
+    bar.addEventListener('keydown', function(e){
+      var n = tabs.indexOf(document.activeElement), last = tabs.length - 1;
+      if (n < 0) return;
+      var to = e.key === 'ArrowRight' ? (n === last ? 0 : n + 1)
+             : e.key === 'ArrowLeft' ? (n === 0 ? last : n - 1)
+             : e.key === 'Home' ? 0 : e.key === 'End' ? last : -1;
+      if (to < 0) return;
+      e.preventDefault();
+      show(to, true);
+    });
+    show(0);
+    return { show: show };
   };
 })();
 </script>

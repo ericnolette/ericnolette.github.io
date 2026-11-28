@@ -41,7 +41,7 @@ title: Welcome
 {% include data-haul.html %}
 </div>
 <div class="stage-side">
-{% include sun-table.html %}
+{% include home-tables.html %}
 </div>
 </div>
 

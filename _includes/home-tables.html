@@ -1,0 +1,26 @@
+<!-- The home page's data tables, shown as tabs. To add one: a data-tab block here, a dataTable() below. -->
+<div id="home-tables">
+<div data-tab="sun">
+{% include sun-table.html %}
+</div>
+<div data-tab="table 1"><div id="table-1"></div></div>
+<div data-tab="table 2"><div id="table-2"></div></div>
+</div>
+
+<script>
+// Two empty tables, ready for data. Rename the tab above and the caption here, then add rows:
+//   { label: 'text', value: 'text' }  or  { label: 'text', value: function(now){ return 'text'; } }
+dataTable('table-1', {
+  caption: 'Table 1. Reserved',
+  rows: [
+    { label: 'status', value: 'no data yet' }
+  ]
+});
+dataTable('table-2', {
+  caption: 'Table 2. Reserved',
+  rows: [
+    { label: 'status', value: 'no data yet' }
+  ]
+});
+dataTabs('home-tables');
+</script>
