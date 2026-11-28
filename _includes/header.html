@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Website with Current Time and Date</title>
 <style>
+  :root {
+    /* side margin shared by the header, footer and home page */
+    --page-gutter: clamp(20px, calc((100vw - 600px) / 4), 150px);
+  }
   body {
     font-family: helvetica, arial, sans-serif;
     -webkit-font-smoothing: antialiased;
@@ -24,8 +28,8 @@
     justify-content: space-between;
     align-items: center;
     padding: 0px;
-    margin-left: 150px;
-    margin-right: 150px;
+    margin-left: var(--page-gutter);
+    margin-right: var(--page-gutter);
   }
   .site-title {
     color: black;

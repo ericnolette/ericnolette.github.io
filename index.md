@@ -11,7 +11,6 @@
     display: flex;
     justify-content: center; /* Center the content horizontally */
     align-items: left; /* Center the content vertically */
-    height: 100vh; /* Use the full viewport height */
     margin-right: 40px
   }
   .ascii-animation {
@@ -56,9 +55,12 @@
 </style>
 </head>
 <body>
-<div style="display:flex;justify-content:center;">
-<div>
+{% include stage.html %}
+<div class="stage">
+<div class="stage-main">
 {% include data-haul.html %}
+</div>
+<div class="stage-side">
 {% include sun-table.html %}
 </div>
 </div>

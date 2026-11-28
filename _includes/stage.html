@@ -1,0 +1,33 @@
+<!--
+Home page layout: data tables in a left column under the site title, the scene on the right.
+Narrower than 1300px, the two stack with the scene first.
+
+Include this file once, then:
+
+  <div class="stage">
+    <div class="stage-main"> ...scene... </div>
+    <div class="stage-side"> ...tables... </div>
+  </div>
+-->
+<style>
+/* on this page the content runs between the same side margins as the header and footer */
+.page-content .wrapper{
+max-width:none;
+padding-left:var(--page-gutter);
+padding-right:var(--page-gutter);
+}
+.stage{
+display:grid;
+grid-template-columns:minmax(0,1fr);
+max-width:1140px;
+margin:18px 0 24px;
+}
+.stage .dh-fig,
+.stage .data-fig{margin-top:0;}
+.stage-side .data-fig + .data-fig{margin-top:32px;}
+@media screen and (min-width:1300px){
+.stage{grid-template-columns:max-content minmax(0,1fr);column-gap:48px;align-items:start;}
+.stage-side{grid-column:1;grid-row:1;}
+.stage-main{grid-column:2;grid-row:1;justify-self:end;}
+}
+</style>

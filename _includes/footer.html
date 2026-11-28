@@ -1,40 +1,43 @@
-<head>
-    <!-- <meta charset=utf-8 /> -->
-    <style>
-      footer {
-        height: 40px;
-        background: #ffffff;
-        font-family:'DM Mono', sans-serif ;
-      }
-    </style>
-</head>
-    <footer class="site-footer h-card">
-        <data class="u-url" href="{{ "/" | relative_url }}"></data>
-        <div class="wrapper">
-        <div class="footer-col-wrapper">
-            <div class="footer-col footer-col-1">
-            <ul class="contact-list">
-                <li class="p-name">
-                {%- if site.author -%}
-                    {{ site.author | escape }}
-                {%- else -%}
-                    {{ site.title | escape }}
-                {%- endif -%}
-                </li>
-                {%- if site.email -%}
-                <li><a class="u-email" href="mailto:{{ site.email }}">{{ site.email }}</a></li>
-                {%- endif -%}
-            </ul>
-            </div>
-    
-            <div class="footer-col footer-col-2">
-            {%- include social.html -%}
-            </div>
-    
-            <div class="footer-col footer-col-3">
-            <p>{{- site.description | escape -}}</p>
-            </div>
-        </div>
-        </div>
-    </footer>
-
+<style>
+  .site-footer {
+    padding: 18px 0;
+    background: #ffffff;
+    font-family: 'DM Mono', sans-serif;
+  }
+  /* one row, between the same side margins as the header */
+  .footer-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 24px;
+    margin: 0 var(--page-gutter);
+    font-size: 15px;
+    color: #828282;
+  }
+  .footer-row p,
+  .footer-row .social-media-list {
+    margin: 0;
+  }
+  .footer-row .social-media-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 24px;
+  }
+  .footer-row .social-media-list li + li {
+    padding-top: 0;
+  }
+</style>
+<footer class="site-footer h-card">
+  <data class="u-url" href="{{ "/" | relative_url }}"></data>
+  <div class="footer-row">
+    <span class="p-name">{{ site.author | default: site.title | escape }}</span>
+    {%- if site.email -%}
+    <a class="u-email" href="mailto:{{ site.email }}">{{ site.email }}</a>
+    {%- endif -%}
+    {%- if site.description and site.description != "" -%}
+    <p>{{ site.description | escape }}</p>
+    {%- endif -%}
+    {%- include social.html -%}
+  </div>
+</footer>

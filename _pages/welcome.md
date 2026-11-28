@@ -21,7 +21,7 @@ title: Welcome
 </style>
 </head>
 <body>
-<pre style="background-color: rgb(8, 15, 17);">
+<pre style="background-color: rgb(8, 15, 17); max-width: 740px; box-sizing: border-box;">
 ┌─[BOOT FLOW]───────────────────────────┐      
 │                                       │      
 │                                       │      
@@ -35,9 +35,15 @@ title: Welcome
 └─────────────────────────────────────┘      
 </pre>
 
+{% include stage.html %}
+<div class="stage">
+<div class="stage-main">
 {% include data-haul.html %}
-
+</div>
+<div class="stage-side">
 {% include sun-table.html %}
+</div>
+</div>
 
 </body>
 </html>
