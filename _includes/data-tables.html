@@ -24,8 +24,10 @@ over a table its text is split into one element per character, and put back when
 Pages: wrap each table in an element with a data-tab name, then call dataTabs() on the parent.
 The tables become pages standing in a row. One lies open; the rest are folded back at an angle
 showing a spine with their name. Moving the pointer onto a spine swings that page open (so
-does a click or tap). PAGE, SLOT and ANGLE below set the open width, how much of a folded
-page shows, and how far it leans; HOVER_MS is how long the pointer has to rest on a spine.
+does a click or tap). The whole stack follows one moving position, so a flip can change
+direction part-way and two pages mid-turn crease against each other like a fold. PAGE, SLOT
+and ANGLE below set the open width, how much of a folded page shows, and how far it leans;
+SPEED is how quickly the stack settles and HOVER_MS how long the pointer rests on a spine.
 
   <div id="my-pages">
     <div data-tab="first"><div id="my-table"></div></div>
@@ -69,10 +71,10 @@ border-bottom:1px solid var(--data-line);
 .data-table .data-accent{color:#ff9933;}
 .data-fig .data-ch{display:inline-block;}
 
-/* pages you flip through: the open one lies flat, the others lean back and show a spine */
-.data-flip{margin:32px 0 24px;max-width:100%;perspective:560px;}
-/* the row sits in front of the folded pages in 3D, so it must not swallow the pointer */
-.data-flip-pages{position:relative;transform-style:preserve-3d;pointer-events:none;}
+/* pages you flip through: the open one lies flat, the others lean back and show a spine.
+   Positions, the fold between two turning pages and the fades are set from the script. */
+.data-flip{margin:32px 0 24px;max-width:100%;}
+.data-flip-pages{position:relative;perspective:560px;}
 .data-page{
 position:absolute;
 top:0;
@@ -80,19 +82,26 @@ left:0;
 width:var(--flip-w,380px);
 height:100%;
 box-sizing:border-box;
-background:var(--data-fold);
 border:1px solid var(--data-line);
+background:var(--data-page);
+/* shade a page as it leans away */
+background:color-mix(in srgb,var(--data-fold) calc(var(--lean,0) * 100%),var(--data-page));
 transform-origin:0 50%;
 cursor:pointer;
-pointer-events:auto;
+will-change:transform;
 }
-/* the .45s here is FLIP_MS in the script below */
-.data-flip.is-ready .data-page{transition:transform .45s cubic-bezier(.22,.7,.2,1),background-color .35s;}
-.data-page.is-open{background:var(--data-page);cursor:auto;}
-.data-page-body{padding:12px 14px 14px 46px;opacity:0;}
-.data-page.is-open .data-page-body{opacity:1;}
-.data-flip.is-ready .data-page-body{transition:opacity .2s;}
-.data-flip.is-ready .data-page.is-open .data-page-body{transition:opacity .3s .15s;}
+.data-page.is-open{cursor:auto;}
+/* the line where two turning pages meet */
+.data-page.has-crease::after{
+content:"";
+position:absolute;
+top:0;
+bottom:0;
+left:calc(var(--crease) - 1px);
+width:1px;
+background:var(--data-line);
+}
+.data-page-body{padding:12px 14px 14px 46px;}
 .data-page-tab{
 position:absolute;
 top:12px;
@@ -105,22 +114,14 @@ background:none;
 font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
 color:#7a7f85;
 cursor:pointer;
+transition:color .2s;
 }
-.data-flip.is-ready .data-page-tab{transition:opacity .25s,left .35s;}
 .data-page-tab span{display:inline-block;writing-mode:vertical-rl;white-space:nowrap;}
-.data-page:not(.is-open) .data-page-tab{left:20px;}
-.data-page.is-after .data-page-tab{left:auto;right:20px;}
-.data-flip .data-page.is-turning .data-page-tab{opacity:0;transition:none;}
 .data-page.is-open .data-page-tab{color:inherit;cursor:default;}
 .data-page:not(.is-open):hover .data-page-tab{color:#ff9933;}
 .data-page-tab:focus-visible{outline:1px dashed currentColor;outline-offset:3px;}
 .data-flip .data-fig{margin:0;width:auto;}
 .data-flip .data-table{width:auto;grid-template-columns:max-content minmax(0,1fr);}
-@media (prefers-reduced-motion:reduce){
-.data-flip.is-ready .data-page,
-.data-flip.is-ready .data-page .data-page-body,
-.data-flip.is-ready .data-page-tab{transition:none;}
-}
 </style>
 
 <script>
@@ -257,11 +258,11 @@ cursor:pointer;
   };
 
   // Turn the children of an element that carry a data-tab name into pages you flip through.
-  var PAGE = 380;  // px: width of the open page
-  var SLOT = 40;   // px: how much of each folded page shows
-  var ANGLE = 45;  // degrees: how far a folded page leans back
-  var FLIP_MS = 450;   // how long a page takes to swing; matches the transition in the styles above
-  var HOVER_MS = 80;   // how long the pointer rests on a folded page before it opens
+  var PAGE = 380;     // px: width of the open page
+  var SLOT = 40;      // px: how much of each folded page shows
+  var ANGLE = 45;     // degrees: how far a folded page leans back
+  var SPEED = 9;      // how quickly the stack settles on a page; higher is snappier
+  var HOVER_MS = 60;  // how long the pointer rests on a folded page before it opens
 
   window.dataTabs = function(id){
     var host = document.getElementById(id);
@@ -269,8 +270,7 @@ cursor:pointer;
     var els = Array.prototype.slice.call(host.children).filter(function(el){ return el.hasAttribute('data-tab'); });
     if (!els.length) return null;
 
-    var row = document.createElement('div'), current = 0;
-    var cos = Math.cos(ANGLE * Math.PI / 180), sin = Math.sin(ANGLE * Math.PI / 180);
+    var row = document.createElement('div');
     host.classList.add('data-flip');
     row.className = 'data-flip-pages';
     host.appendChild(row);
@@ -291,58 +291,90 @@ cursor:pointer;
       el.classList.add('data-page');
       el.appendChild(tab);
       el.appendChild(body);
-      el.addEventListener('click', function(){ if (i !== current) show(i); });
+      el.addEventListener('click', function(){ go(i); });
       row.appendChild(el);
-      return { el: el, tab: tab, body: body, side: '', timer: null };
+      return { el: el, tab: tab, body: body, tabWidth: 17 };
     });
 
-    // Pages before the open one hinge on their left edge and lean back to the right; pages after
-    // it hinge on their right edge and lean back to the left. Either way the rest of the page
-    // ends up hidden behind its neighbours, leaving a spine SLOT wide.
-    function layout(){
-      var room = host.parentNode.clientWidth || PAGE + (pages.length - 1) * SLOT;
-      var w = Math.max(220, Math.min(PAGE, room - (pages.length - 1) * SLOT));
-      host.style.setProperty('--flip-w', w + 'px');
-      var tall = 0;
-      pages.forEach(function(p){ tall = Math.max(tall, p.body.offsetHeight); });
-      row.style.width = w + (pages.length - 1) * SLOT + 'px';
-      row.style.height = tall + 2 + 'px';
+    // pos is where the stack is: 0 means the first page lies open, 1 the second, and 1.5 is
+    // half-way through turning from the second to the third. Everything drawn is worked out
+    // from pos alone, so a turn can be interrupted or reversed at any point without a jump.
+    var w = PAGE, pos = 0, vel = 0, target = 0, raf = null, last = 0;
+    var MAX = ANGLE * Math.PI / 180;
+    function clamp(v){ return v < 0 ? 0 : v > 1 ? 1 : v; }
+    function smooth(v){ v = clamp(v); return v * v * (3 - 2 * v); }
 
-      var x = 0;
+    function place(){
+      var k = Math.floor(pos), f = pos - k, fold = null;
+      // Page k is leaning back from its left edge while page k+1 swings up from its right
+      // edge. Where the two cross, each is cut off at the crossing so they meet in a crease.
+      if (f > 0 && k + 1 < pages.length){
+        var a = MAX * f, b = MAX * (1 - f), base = w + SLOT;
+        var reach = base * Math.tan(b) / (Math.tan(a) + Math.tan(b)); // crease, measured from page k's hinge
+        if (reach < w * Math.cos(a) && base - reach < w * Math.cos(b))
+          fold = { left: reach / Math.cos(a), right: (base - reach) / Math.cos(b) };
+      }
       pages.forEach(function(p, i){
-        var side = i < current ? 'before' : i > current ? 'after' : 'open', at;
-        if (side === 'before'){ at = [x, 0, ANGLE]; x += SLOT; }
-        else if (side === 'open'){ at = [x, 0, 0]; x += w; }
-        else { x += SLOT; at = [x - w * cos, -w * sin, -ANGLE]; }
-        p.el.style.transform = 'translate3d(' + at[0].toFixed(1) + 'px,0,' + at[1].toFixed(1) + 'px) rotateY(' + at[2] + 'deg)';
+        var d = i - pos, lean = Math.min(Math.abs(d), 1), open = 1 - lean, t = MAX * lean, s = p.el.style;
+        // pages at or before pos hinge on their left edge, pages after it on their right edge
+        s.transform = d < 0
+          ? 'translate3d(' + i * SLOT + 'px,0,0) rotateY(' + (ANGLE * lean).toFixed(3) + 'deg)'
+          : 'translate3d(' + (i * SLOT + w - w * Math.cos(t)).toFixed(2) + 'px,0,' + (-w * Math.sin(t)).toFixed(2) + 'px) rotateY(' + (-ANGLE * lean).toFixed(3) + 'deg)';
+        s.zIndex = 1000 - Math.round(Math.abs(d) * 100); // nearer the open page, nearer the front
+        s.clipPath = !fold ? '' : i === k ? 'inset(0 ' + (w - fold.left).toFixed(2) + 'px 0 0)'
+                   : i === k + 1 ? 'inset(0 0 0 ' + (w - fold.right).toFixed(2) + 'px)' : '';
+        s.setProperty('--lean', lean.toFixed(3));
+        if (fold && i === k) s.setProperty('--crease', fold.left.toFixed(2) + 'px');
+        p.el.classList.toggle('has-crease', !!fold && i === k);
+        p.el.classList.toggle('is-open', open > 0.5);
 
-        if (p.side && (p.side === 'after') !== (side === 'after')){ // the name changes edge: hide it while the page turns
-          p.el.classList.add('is-turning');
-          clearTimeout(p.timer);
-          p.timer = setTimeout(function(){ p.el.classList.remove('is-turning'); }, 380);
-        }
-        p.side = side;
-        p.el.classList.toggle('is-open', side === 'open');
-        p.el.classList.toggle('is-after', side === 'after');
-        p.tab.setAttribute('aria-expanded', side === 'open' ? 'true' : 'false');
-        p.body.setAttribute('aria-hidden', side === 'open' ? 'false' : 'true');
+        // a page's contents are gone by the time it is half folded, so two tables never show at once
+        p.body.style.opacity = smooth((open - 0.55) / 0.35).toFixed(3);
+        // a page's name sits on whichever edge shows; swinging in from the right, it fades
+        // out there and back in on the left
+        var right = d > 0 && open < 0.5;
+        p.tab.style.left = (right ? w - 22 - p.tabWidth : 14 + 6 * lean).toFixed(1) + 'px';
+        p.tab.style.opacity = d > 0 ? smooth(Math.abs(2 * open - 1)).toFixed(3) : '1';
       });
     }
-    var locked = false, unlock = null;
-    function show(n, focus){
-      if (n !== current){ // let this flip finish before a hover can start another
-        locked = true;
-        clearTimeout(unlock);
-        unlock = setTimeout(function(){ locked = false; consider(); }, still ? 0 : FLIP_MS + 30);
+
+    // sizes that depend on the room available and on what the tables currently hold
+    function measure(){
+      var room = host.parentNode.clientWidth || PAGE + (pages.length - 1) * SLOT;
+      w = Math.max(220, Math.min(PAGE, room - (pages.length - 1) * SLOT));
+      host.style.setProperty('--flip-w', w + 'px');
+      var tall = 0;
+      pages.forEach(function(p){ tall = Math.max(tall, p.body.offsetHeight); p.tabWidth = p.tab.offsetWidth || 17; });
+      row.style.width = w + (pages.length - 1) * SLOT + 'px';
+      row.style.height = tall + 2 + 'px';
+      place();
+    }
+
+    // a critically damped spring pulls pos to the target page: it eases in, eases out,
+    // never overshoots, and carries its speed over when the target changes mid-turn
+    function tick(now){
+      var dt = Math.min((now - last) / 1000, 0.034) / 2;
+      last = now;
+      for (var n = 0; n < 2; n++){
+        vel += (SPEED * SPEED * (target - pos) - 2 * SPEED * vel) * dt;
+        pos += vel * dt;
       }
-      current = n;
-      layout();
+      if (Math.abs(target - pos) < 0.001 && Math.abs(vel) < 0.01){ pos = target; vel = 0; raf = null; }
+      else raf = requestAnimationFrame(tick);
+      place();
+    }
+    function go(n, focus){
+      target = n;
+      pages.forEach(function(p, i){
+        p.tab.setAttribute('aria-expanded', i === n ? 'true' : 'false');
+        p.body.setAttribute('aria-hidden', i === n ? 'false' : 'true');
+      });
+      if (still){ pos = target; vel = 0; place(); }
+      else if (!raf && pos !== target){ last = performance.now(); raf = requestAnimationFrame(tick); }
       if (focus) pages[n].tab.focus();
     }
 
-    // Hovering a folded page opens it. The pointer has to rest there for a moment, and pages
-    // swinging past the pointer mid-flip are ignored, so sweeping across the spines flips
-    // one page at a time instead of thrashing.
+    // Hovering a folded page opens it once the pointer has rested there for a moment.
     var px = null, py = null, wanted = -1, intent = null;
     function under(){
       if (px === null) return -1;
@@ -352,40 +384,40 @@ cursor:pointer;
       return -1;
     }
     function consider(){
-      if (locked) return;
       var n = under();
-      if (n < 0 || n === current){ clearTimeout(intent); wanted = -1; return; }
+      if (n < 0 || n === target){ clearTimeout(intent); wanted = -1; return; }
       if (n === wanted) return;
       wanted = n;
       clearTimeout(intent);
       intent = setTimeout(function(){
         wanted = -1;
-        if (!locked && under() === n) show(n);
+        if (under() === n) go(n);
       }, HOVER_MS);
     }
     host.addEventListener('mousemove', function(e){ px = e.clientX; py = e.clientY; consider(); });
     host.addEventListener('mouseleave', function(){ px = py = null; wanted = -1; clearTimeout(intent); });
+
     // arrow keys step through the pages, Home and End jump to the ends
     host.addEventListener('keydown', function(e){
-      var n = pages.map(function(p){ return p.tab; }).indexOf(document.activeElement), last = pages.length - 1;
+      var n = pages.map(function(p){ return p.tab; }).indexOf(document.activeElement), end = pages.length - 1;
       if (n < 0) return;
-      var to = e.key === 'ArrowRight' ? (n === last ? 0 : n + 1)
-             : e.key === 'ArrowLeft' ? (n === 0 ? last : n - 1)
-             : e.key === 'Home' ? 0 : e.key === 'End' ? last : -1;
+      var to = e.key === 'ArrowRight' ? (n === end ? 0 : n + 1)
+             : e.key === 'ArrowLeft' ? (n === 0 ? end : n - 1)
+             : e.key === 'Home' ? 0 : e.key === 'End' ? end : -1;
       if (to < 0) return;
       e.preventDefault();
-      show(to, true);
+      go(to, true);
     });
 
-    layout();
-    // pages only animate after their first placement
-    requestAnimationFrame(function(){ requestAnimationFrame(function(){ host.classList.add('is-ready'); }); });
-    window.addEventListener('resize', layout);
+    go(0);
+    measure();
+    window.addEventListener('resize', measure);
     if (window.ResizeObserver){
-      var watch = new ResizeObserver(layout);
+      var watch = new ResizeObserver(measure);
       pages.forEach(function(p){ watch.observe(p.body); });
     }
-    return { show: show };
+    // show(n) turns to page n; set(v) jumps straight to any position, part-way included
+    return { show: go, set: function(v){ pos = target = v; vel = 0; place(); } };
   };
 })();
 </script>
