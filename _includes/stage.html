@@ -1,6 +1,6 @@
 <!--
 Home page layout: data tables in a left column under the site title, the scene on the right.
-Narrower than 1300px, the two stack with the scene first.
+Narrower than 1420px, the two stack with the scene first.
 
 Include this file once, then:
 
@@ -24,9 +24,9 @@ margin:18px 0 24px;
 }
 .stage .dh-fig,
 .stage .data-fig,
-.stage .data-tabs{margin-top:0;}
-@media screen and (min-width:1300px){
-.stage{grid-template-columns:max-content minmax(0,1fr);column-gap:48px;align-items:start;}
+.stage .data-flip{margin-top:0;}
+@media screen and (min-width:1420px){
+.stage{grid-template-columns:max-content minmax(0,1fr);column-gap:40px;align-items:start;}
 .stage-side{grid-column:1;grid-row:1;}
 .stage-main{grid-column:2;grid-row:1;justify-self:end;}
 }

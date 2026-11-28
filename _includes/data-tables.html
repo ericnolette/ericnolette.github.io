@@ -21,22 +21,24 @@ Moving the pointer over a table shakes the characters near it; the further from 
 the less they move. RADIUS and JITTER below set the reach and strength. While the pointer is
 over a table its text is split into one element per character, and put back when it leaves.
 
-Tabs: wrap each table in an element with a data-tab name, then call dataTabs() on the parent.
-One table shows at a time and the names become a row of tabs above it:
+Pages: wrap each table in an element with a data-tab name, then call dataTabs() on the parent.
+The tables become pages standing in a row. One lies open; the rest are folded back at an angle
+showing a spine with their name, and clicking a spine swings that page open. PAGE, SLOT and
+ANGLE below set the open width, how much of a folded page shows, and how far it leans.
 
-  <div id="my-tabs">
+  <div id="my-pages">
     <div data-tab="first"><div id="my-table"></div></div>
     <div data-tab="second"><div id="other-table"></div></div>
   </div>
   <script>
   dataTable('my-table', { ... });
   dataTable('other-table', { ... });
-  dataTabs('my-tabs');
+  dataTabs('my-pages');
   </script>
 -->
 <style>
-html{--data-line:#e8e8e8;}
-html[data-theme="dark"]{--data-line:#1B262B;}
+html{--data-line:#e8e8e8;--data-page:#ffffff;--data-fold:#f5f5f5;}
+html[data-theme="dark"]{--data-line:#1B262B;--data-page:#0A1316;--data-fold:#0E191D;}
 .data-fig{margin:32px 0 24px;position:relative;width:max-content;max-width:100%;}
 .data-caption{
 font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
@@ -66,38 +68,55 @@ border-bottom:1px solid var(--data-line);
 .data-table .data-accent{color:#ff9933;}
 .data-fig .data-ch{display:inline-block;}
 
-.data-tabs{width:max-content;max-width:100%;margin:32px 0 24px;}
-.data-tabbar{
-display:flex;
-flex-wrap:wrap;
-gap:0 22px;
-margin-bottom:22px;
-border-bottom:1px solid var(--data-line);
-font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
-font-size:12px;
-line-height:1.5;
-}
-.data-tab{
-font:inherit;
-color:#7a7f85;
-background:none;
-border:0;
-border-bottom:1px solid transparent;
-border-radius:0;
-margin:0 0 -1px;
-padding:0 0 8px;
+/* pages you flip through: the open one lies flat, the others lean back and show a spine */
+.data-flip{margin:32px 0 24px;max-width:100%;perspective:560px;}
+.data-flip-pages{position:relative;transform-style:preserve-3d;}
+.data-page{
+position:absolute;
+top:0;
+left:0;
+width:var(--flip-w,380px);
+height:100%;
+box-sizing:border-box;
+background:var(--data-fold);
+border:1px solid var(--data-line);
+transform-origin:0 50%;
 cursor:pointer;
 }
-.data-tab:hover{color:#ff9933;}
-.data-tab[aria-selected="true"]{color:inherit;border-bottom-color:currentColor;}
-.data-tab:focus-visible{outline:1px dashed currentColor;outline-offset:3px;}
-/* every table sits in the same spot, so the block keeps one size as you click through */
-.data-tabpanels{display:grid;}
-.data-tabpanels > *{grid-area:1 / 1;min-width:0;}
-.data-tabpanels > .data-tab-off{visibility:hidden;}
-/* tables in tabs all take the width of the widest one, so their rules line up with the tab row */
-.data-tabs .data-fig{margin:0;width:auto;}
-.data-tabs .data-table{width:auto;}
+.data-flip.is-ready .data-page{transition:transform .55s cubic-bezier(.22,.7,.2,1),background-color .35s;}
+.data-page.is-open{background:var(--data-page);cursor:auto;}
+.data-page-body{padding:12px 14px 14px 46px;opacity:0;}
+.data-page.is-open .data-page-body{opacity:1;}
+.data-flip.is-ready .data-page-body{transition:opacity .2s;}
+.data-flip.is-ready .data-page.is-open .data-page-body{transition:opacity .3s .15s;}
+.data-page-tab{
+position:absolute;
+top:12px;
+left:14px;
+margin:0;
+padding:0;
+border:0;
+border-radius:0;
+background:none;
+font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+color:#7a7f85;
+cursor:pointer;
+}
+.data-flip.is-ready .data-page-tab{transition:opacity .25s,left .35s;}
+.data-page-tab span{display:inline-block;writing-mode:vertical-rl;white-space:nowrap;}
+.data-page:not(.is-open) .data-page-tab{left:20px;}
+.data-page.is-after .data-page-tab{left:auto;right:20px;}
+.data-flip .data-page.is-turning .data-page-tab{opacity:0;transition:none;}
+.data-page.is-open .data-page-tab{color:inherit;cursor:default;}
+.data-page:not(.is-open):hover .data-page-tab{color:#ff9933;}
+.data-page-tab:focus-visible{outline:1px dashed currentColor;outline-offset:3px;}
+.data-flip .data-fig{margin:0;width:auto;}
+.data-flip .data-table{width:auto;grid-template-columns:max-content minmax(0,1fr);}
+@media (prefers-reduced-motion:reduce){
+.data-flip.is-ready .data-page,
+.data-flip.is-ready .data-page .data-page-body,
+.data-flip.is-ready .data-page-tab{transition:none;}
+}
 </style>
 
 <script>
@@ -233,49 +252,84 @@ cursor:pointer;
     return table;
   };
 
-  // Turn the children of an element that carry a data-tab name into tabs.
+  // Turn the children of an element that carry a data-tab name into pages you flip through.
+  var PAGE = 380;  // px: width of the open page
+  var SLOT = 40;   // px: how much of each folded page shows
+  var ANGLE = 45;  // degrees: how far a folded page leans back
+
   window.dataTabs = function(id){
     var host = document.getElementById(id);
     if (!host) return null;
-    var panels = Array.prototype.slice.call(host.children).filter(function(el){ return el.hasAttribute('data-tab'); });
-    if (!panels.length) return null;
+    var els = Array.prototype.slice.call(host.children).filter(function(el){ return el.hasAttribute('data-tab'); });
+    if (!els.length) return null;
 
-    var bar = document.createElement('div'), box = document.createElement('div');
-    host.classList.add('data-tabs');
-    bar.className = 'data-tabbar';
-    bar.setAttribute('role', 'tablist');
-    bar.setAttribute('aria-label', host.getAttribute('aria-label') || 'Data tables');
-    box.className = 'data-tabpanels';
-    host.appendChild(bar);
-    host.appendChild(box);
+    var row = document.createElement('div'), current = 0;
+    var cos = Math.cos(ANGLE * Math.PI / 180), sin = Math.sin(ANGLE * Math.PI / 180);
+    host.classList.add('data-flip');
+    row.className = 'data-flip-pages';
+    host.appendChild(row);
 
-    var tabs = panels.map(function(panel, i){
-      var tab = document.createElement('button');
+    var pages = els.map(function(el, i){
+      var body = document.createElement('div'), tab = document.createElement('button'), name = document.createElement('span');
+      body.className = 'data-page-body';
+      body.id = id + '-page-' + i;
+      while (el.firstChild) body.appendChild(el.firstChild);
+      name.textContent = el.getAttribute('data-tab');
       tab.type = 'button';
-      tab.className = 'data-tab';
+      tab.className = 'data-page-tab';
       tab.id = id + '-tab-' + i;
-      tab.textContent = panel.getAttribute('data-tab');
-      tab.setAttribute('role', 'tab');
-      panel.id = panel.id || id + '-panel-' + i;
-      tab.setAttribute('aria-controls', panel.id);
-      panel.setAttribute('role', 'tabpanel');
-      panel.setAttribute('aria-labelledby', tab.id);
-      tab.addEventListener('click', function(){ show(i); });
-      bar.appendChild(tab);
-      box.appendChild(panel);
-      return tab;
+      tab.appendChild(name);
+      tab.setAttribute('aria-controls', body.id);
+      body.setAttribute('role', 'region');
+      body.setAttribute('aria-labelledby', tab.id);
+      el.classList.add('data-page');
+      el.appendChild(tab);
+      el.appendChild(body);
+      el.addEventListener('click', function(){ if (i !== current) show(i); });
+      row.appendChild(el);
+      return { el: el, tab: tab, body: body, side: '', timer: null };
     });
-    function show(n, focus){
-      tabs.forEach(function(tab, i){
-        tab.setAttribute('aria-selected', i === n ? 'true' : 'false');
-        tab.tabIndex = i === n ? 0 : -1;
-        panels[i].classList.toggle('data-tab-off', i !== n);
+
+    // Pages before the open one hinge on their left edge and lean back to the right; pages after
+    // it hinge on their right edge and lean back to the left. Either way the rest of the page
+    // ends up hidden behind its neighbours, leaving a spine SLOT wide.
+    function layout(){
+      var room = host.parentNode.clientWidth || PAGE + (pages.length - 1) * SLOT;
+      var w = Math.max(220, Math.min(PAGE, room - (pages.length - 1) * SLOT));
+      host.style.setProperty('--flip-w', w + 'px');
+      var tall = 0;
+      pages.forEach(function(p){ tall = Math.max(tall, p.body.offsetHeight); });
+      row.style.width = w + (pages.length - 1) * SLOT + 'px';
+      row.style.height = tall + 2 + 'px';
+
+      var x = 0;
+      pages.forEach(function(p, i){
+        var side = i < current ? 'before' : i > current ? 'after' : 'open', at;
+        if (side === 'before'){ at = [x, 0, ANGLE]; x += SLOT; }
+        else if (side === 'open'){ at = [x, 0, 0]; x += w; }
+        else { x += SLOT; at = [x - w * cos, -w * sin, -ANGLE]; }
+        p.el.style.transform = 'translate3d(' + at[0].toFixed(1) + 'px,0,' + at[1].toFixed(1) + 'px) rotateY(' + at[2] + 'deg)';
+
+        if (p.side && (p.side === 'after') !== (side === 'after')){ // the name changes edge: hide it while the page turns
+          p.el.classList.add('is-turning');
+          clearTimeout(p.timer);
+          p.timer = setTimeout(function(){ p.el.classList.remove('is-turning'); }, 380);
+        }
+        p.side = side;
+        p.el.classList.toggle('is-open', side === 'open');
+        p.el.classList.toggle('is-after', side === 'after');
+        p.tab.setAttribute('aria-expanded', side === 'open' ? 'true' : 'false');
+        p.body.setAttribute('aria-hidden', side === 'open' ? 'false' : 'true');
       });
-      if (focus) tabs[n].focus();
     }
-    // arrow keys step through the tabs, Home and End jump to the ends
-    bar.addEventListener('keydown', function(e){
-      var n = tabs.indexOf(document.activeElement), last = tabs.length - 1;
+    function show(n, focus){
+      current = n;
+      layout();
+      if (focus) pages[n].tab.focus();
+    }
+    // arrow keys step through the pages, Home and End jump to the ends
+    host.addEventListener('keydown', function(e){
+      var n = pages.map(function(p){ return p.tab; }).indexOf(document.activeElement), last = pages.length - 1;
       if (n < 0) return;
       var to = e.key === 'ArrowRight' ? (n === last ? 0 : n + 1)
              : e.key === 'ArrowLeft' ? (n === 0 ? last : n - 1)
@@ -284,7 +338,15 @@ cursor:pointer;
       e.preventDefault();
       show(to, true);
     });
-    show(0);
+
+    layout();
+    // pages only animate after their first placement
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){ host.classList.add('is-ready'); }); });
+    window.addEventListener('resize', layout);
+    if (window.ResizeObserver){
+      var watch = new ResizeObserver(layout);
+      pages.forEach(function(p){ watch.observe(p.body); });
+    }
     return { show: show };
   };
 })();
