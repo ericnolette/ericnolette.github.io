@@ -37,5 +37,7 @@ title: Welcome
 
 {% include data-haul.html %}
 
+{% include sun-table.html %}
+
 </body>
 </html>

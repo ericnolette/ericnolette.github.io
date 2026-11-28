@@ -1,31 +1,109 @@
 <script>
-// Runs before the page paints: stored choice wins, otherwise follow the system setting.
+// The theme follows the sun over New York: dark from sunset to sunrise.
+// Sun position comes from the NOAA Solar Calculator equations (gml.noaa.gov/grad/solcalc),
+// worked out here in the browser; checked against NOAA's 2026 table for this location.
+// The [ dark ] / [ light ] button overrides it until the next sunrise or sunset.
+// This runs before the page paints.
 (function(){
-  var KEY = 'theme', root = document.documentElement;
-  var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-  function stored(){ try { return localStorage.getItem(KEY); } catch (e) { return null; } }
+  var SUN = { lat: 40.7128, lon: -74.0060, zone: 'America/New_York', name: 'New York' };
+  var KEY = 'theme', root = document.documentElement, mem = null;
+  var RAD = Math.PI / 180;
+
+  // Angle between the sun and straight up, in degrees, at a Unix time in ms.
+  function zenith(ms){
+    var sin = Math.sin, cos = Math.cos;
+    var t = (ms / 86400000 + 2440587.5 - 2451545) / 36525;            // Julian centuries since J2000
+    var L0 = (280.46646 + t * (36000.76983 + t * 0.0003032)) * RAD;    // mean longitude
+    var M = (357.52911 + t * (35999.05029 - 0.0001537 * t)) * RAD;     // mean anomaly
+    var e = 0.016708634 - t * (0.000042037 + 0.0000001267 * t);        // orbital eccentricity
+    var C = sin(M) * (1.914602 - t * (0.004817 + 0.000014 * t))        // equation of centre, degrees
+          + sin(2 * M) * (0.019993 - 0.000101 * t) + sin(3 * M) * 0.000289;
+    var omega = (125.04 - 1934.136 * t) * RAD;
+    var lambda = L0 + (C - 0.00569 - 0.00478 * sin(omega)) * RAD;      // apparent longitude
+    var eps = (23 + (26 + (21.448 - t * (46.815 + t * (0.00059 - t * 0.001813))) / 60) / 60
+              + 0.00256 * cos(omega)) * RAD;                           // obliquity of the ecliptic
+    var decl = Math.asin(sin(eps) * sin(lambda));                      // declination
+    var y = Math.pow(Math.tan(eps / 2), 2);
+    var eqTime = 4 / RAD * (y * sin(2 * L0) - 2 * e * sin(M) + 4 * e * y * sin(M) * cos(2 * L0)
+               - 0.5 * y * y * sin(4 * L0) - 1.25 * e * e * sin(2 * M)); // equation of time, minutes
+    var solarMin = ((ms / 60000 + eqTime + 4 * SUN.lon) % 1440 + 1440) % 1440; // true solar time
+    var hour = (solarMin / 4 - 180) * RAD;                             // hour angle
+    var lat = SUN.lat * RAD;
+    var cz = sin(lat) * sin(decl) + cos(lat) * cos(decl) * cos(hour);
+    return Math.acos(Math.max(-1, Math.min(1, cz))) / RAD;
+  }
+  // NOAA counts sunrise and sunset from 90.833 degrees: refraction plus the sun's radius.
+  function isNight(ms){ return zenith(ms) > 90.833; }
+
+  // The next sunrise or sunset after ms, to the second; null if there is none within 26 hours.
+  function nextFlip(ms){
+    var night = isNight(ms), lo = ms, hi = ms;
+    for (var i = 0; i < 312 && isNight(hi) === night; i++){ lo = hi; hi += 300000; }
+    if (isNight(hi) === night) return null;
+    while (hi - lo > 1000){
+      var mid = (lo + hi) / 2;
+      if (isNight(mid) === night) lo = mid; else hi = mid;
+    }
+    return hi;
+  }
+
+  // Manual choice, stored as "theme@expiry" where expiry is the next sunrise or sunset.
+  function load(){ try { return localStorage.getItem(KEY); } catch (e) { return mem; } }
+  function save(value){
+    mem = value;
+    try { if (value) localStorage.setItem(KEY, value); else localStorage.removeItem(KEY); } catch (e) {}
+  }
+  function override(){
+    var v = (load() || '').split('@');
+    if ((v[0] === 'dark' || v[0] === 'light') && Date.now() < +v[1]) return v[0];
+    if (v[0]) save(null);
+    return null;
+  }
+  function current(){ return override() || (isNight(Date.now()) ? 'dark' : 'light'); }
+
+  function clock(ms){
+    try {
+      return new Date(ms).toLocaleTimeString([], { timeZone: SUN.zone, hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+    } catch (e) { return new Date(ms).toLocaleTimeString(); }
+  }
   function apply(theme){
-    root.setAttribute('data-theme', theme);
+    if (root.getAttribute('data-theme') !== theme) root.setAttribute('data-theme', theme);
     var btn = document.getElementById('theme-toggle');
     if (!btn) return;
     var next = theme === 'dark' ? 'light' : 'dark';
     btn.textContent = '[ ' + next + ' ]';
     btn.setAttribute('aria-label', 'Switch to ' + next + ' mode');
+    var now = Date.now(), flip = nextFlip(now);
+    btn.title = !flip ? '' : (override() ? 'Your choice holds until ' : 'Following the sun: next change at ')
+      + (isNight(now) ? 'sunrise' : 'sunset') + ' in ' + SUN.name + ', ' + clock(flip);
   }
-  apply(stored() || (mq && mq.matches ? 'dark' : 'light'));
+  var flipTimer;
+  function sync(){
+    apply(current());
+    // wake up right at the next sunrise or sunset
+    var flip = nextFlip(Date.now());
+    clearTimeout(flipTimer);
+    if (flip) flipTimer = setTimeout(sync, Math.min(flip - Date.now() + 250, 2147483647));
+  }
+  // used by the countdown table in sun-table.html
+  window.sunClock = { place: SUN.name, isNight: isNight, nextFlip: nextFlip, format: clock, held: function(){ return !!override(); } };
+  sync();
 
   document.addEventListener('DOMContentLoaded', function(){
-    apply(root.getAttribute('data-theme'));
+    sync();
     var btn = document.getElementById('theme-toggle');
     if (btn) btn.addEventListener('click', function(){
       var theme = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-      try { localStorage.setItem(KEY, theme); } catch (e) {}
+      var now = Date.now(), until = nextFlip(now);
+      // picking what the sun would pick anyway just hands control back to it
+      save(until && theme !== (isNight(now) ? 'dark' : 'light') ? theme + '@' + until : null);
       apply(theme);
     });
   });
-  if (mq && mq.addEventListener) mq.addEventListener('change', function(e){
-    if (!stored()) apply(e.matches ? 'dark' : 'light');
-  });
+  // catch sunset and sunrise while the page is open
+  setInterval(sync, 20000);
+  document.addEventListener('visibilitychange', sync);
+  window.addEventListener('storage', sync);
 })();
 </script>
 

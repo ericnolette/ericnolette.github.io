@@ -57,7 +57,10 @@
 </head>
 <body>
 <div style="display:flex;justify-content:center;">
+<div>
 {% include data-haul.html %}
+{% include sun-table.html %}
+</div>
 </div>
 <div class="container">
   <div>

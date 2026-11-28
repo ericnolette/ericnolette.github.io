@@ -1,0 +1,49 @@
+<div id="sun-table"></div>
+
+<script>
+// Countdown to the next sunset (or sunrise, at night).
+// The table itself comes from data-tables.html and the sun maths from dark-mode.html.
+(function(){
+  var sun = window.sunClock;
+  if (!sun || !window.dataTable) return;
+
+  // where the sun is now, recomputed only when it rises or sets
+  var state = null;
+  function at(now){
+    if (!state || (state.flip && now >= state.flip)){
+      var night = sun.isNight(now), flip = sun.nextFlip(now);
+      state = {
+        night: night,
+        flip: flip,                                   // next sunrise or sunset
+        after: flip ? sun.nextFlip(flip + 1000) : null, // the one after that
+        next: night ? 'sunrise' : 'sunset',
+        then: night ? 'sunset' : 'sunrise'
+      };
+    }
+    return state;
+  }
+  function pad(n){ return (n < 10 ? '0' : '') + n; }
+  function countdown(now){
+    var s = at(now), left = s.flip ? Math.max(0, Math.ceil((s.flip - now) / 1000)) : 0;
+    var sep = '<span class="data-accent">:</span>';
+    return pad(Math.floor(left / 3600)) + sep + pad(Math.floor(left % 3600 / 60)) + sep + pad(left % 60);
+  }
+  function theme(now){
+    var name = document.documentElement.getAttribute('data-theme') || 'light';
+    return name + ' · ' + (sun.held() ? 'your choice until ' + at(now).next : 'following the sun');
+  }
+
+  dataTable('sun-table', {
+    caption: 'Table 0. Sun over ' + sun.place,
+    rows: [
+      { label: function(now){ return at(now).next + ' in'; }, value: countdown, html: true },
+      { label: function(now){ return at(now).next; }, value: function(now){ var s = at(now); return s.flip && sun.format(s.flip); } },
+      { label: function(now){ return at(now).then; }, value: function(now){ var s = at(now); return s.after && sun.format(s.after); } },
+      { label: 'theme', value: theme },
+      { label: 'borough', value: 'Brooklyn' }
+      // More rows go here, one per line. A value is fixed text or a function of the time:
+      //   { label: 'utc', value: function(now){ return new Date(now).toISOString().slice(11, 19); } },
+    ]
+  });
+})();
+</script>

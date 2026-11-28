@@ -1,0 +1,190 @@
+<!--
+Small live data tables. Loaded once from header.html, so any page can use one:
+
+  <div id="my-table"></div>
+  <script>
+  dataTable('my-table', {
+    caption: 'Table 1. Something',
+    rows: [
+      { label: 'fixed', value: 'plain text' },
+      { label: 'live',  value: function(now){ return new Date(now).toISOString(); } }
+    ]
+  });
+  </script>
+
+A label, value or caption is either text or a function of the current time (ms) that returns
+text. Functions are re-run four times a second and the page is only touched when the text
+changes. Values are shown as plain text; add html: true to a row to have its value read as HTML.
+dataTable() returns the table, so more rows can be added later with .add({ label, value }).
+
+Moving the pointer over a table shakes the characters near it; the further from the pointer,
+the less they move. RADIUS and JITTER below set the reach and strength. While the pointer is
+over a table its text is split into one element per character, and put back when it leaves.
+-->
+<style>
+.data-fig{margin:32px 0 24px;position:relative;width:max-content;max-width:100%;}
+.data-caption{
+font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+font-size:12px;
+color:#7a7f85;
+margin-bottom:12px;
+}
+.data-table{
+--data-line:#e8e8e8;
+display:grid;
+grid-template-columns:max-content minmax(30ch,max-content);
+width:max-content;
+max-width:100%;
+margin:0;
+border-top:1px solid var(--data-line);
+font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+font-size:12px;
+line-height:1.5;
+font-variant-numeric:tabular-nums;
+}
+html[data-theme="dark"] .data-table{--data-line:#1B262B;}
+.data-table dt,
+.data-table dd{
+margin:0;
+padding:6px 0;
+border-bottom:1px solid var(--data-line);
+}
+.data-table dt{padding-right:36px;font-weight:normal;color:#7a7f85;}
+.data-table .data-accent{color:#ff9933;}
+.data-fig .data-ch{display:inline-block;}
+</style>
+
+<script>
+(function(){
+  var RADIUS = 48; // px: how far from the pointer characters are disturbed
+  var JITTER = 6;  // px: how far a character right under the pointer can be thrown
+  var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var tables = [], timer = null;
+
+  function resolve(v, now){
+    if (typeof v === 'function') v = v(now);
+    return v == null || v === '' ? '—' : String(v);
+  }
+  // Wrap each visible character of a node in its own element so it can be moved on its own.
+  function split(node, chars){
+    Array.prototype.slice.call(node.childNodes).forEach(function(child){
+      if (child.nodeType === 1) return split(child, chars);
+      if (child.nodeType !== 3) return;
+      var pieces = document.createDocumentFragment();
+      Array.from(child.nodeValue).forEach(function(ch){
+        if (/\s/.test(ch)) return pieces.appendChild(document.createTextNode(ch));
+        var el = document.createElement('span');
+        el.className = 'data-ch';
+        el.textContent = ch;
+        pieces.appendChild(el);
+        chars.push({ el: el, moved: false });
+      });
+      node.replaceChild(pieces, child);
+    });
+  }
+  // Write a cell, but only when its text (or whether it is split into characters) has changed.
+  function put(cell, text, html, live){
+    if (cell.shown === text && cell.live === live) return;
+    cell.shown = text;
+    cell.live = live;
+    if (html) cell.node.innerHTML = text; else cell.node.textContent = text;
+    cell.chars = [];
+    if (live) split(cell.node, cell.chars);
+  }
+  function cell(tag, parent, cells){
+    var node = document.createElement(tag);
+    parent.appendChild(node);
+    var c = { node: node, shown: null, live: false, chars: [] };
+    cells.push(c);
+    return c;
+  }
+  function renderAll(){ tables.forEach(function(t){ t.render(); }); }
+
+  // Shake the characters near the pointer for as long as it stays over the table.
+  function shimmer(host, cells, table){
+    var live = false, raf = null, px = 0, py = 0;
+    function frame(){
+      var box = host.getBoundingClientRect(), x = px - box.left, y = py - box.top;
+      cells.forEach(function(cell){
+        cell.chars.forEach(function(c){
+          if (c.x === undefined){ // measured once, before the character is ever moved
+            c.x = c.el.offsetLeft + c.el.offsetWidth / 2;
+            c.y = c.el.offsetTop + c.el.offsetHeight / 2;
+          }
+          var d = Math.sqrt((c.x - x) * (c.x - x) + (c.y - y) * (c.y - y));
+          if (d < RADIUS){
+            var reach = 2 * JITTER * (1 - d / RADIUS);
+            c.el.style.transform = 'translate(' + ((Math.random() - 0.5) * reach).toFixed(1) + 'px,'
+              + ((Math.random() - 0.5) * reach).toFixed(1) + 'px)';
+            c.moved = true;
+          } else if (c.moved){
+            c.el.style.transform = '';
+            c.moved = false;
+          }
+        });
+      });
+      raf = requestAnimationFrame(frame);
+    }
+    function start(x, y){
+      px = x; py = y;
+      if (live) return;
+      live = true;
+      table.render();
+      raf = requestAnimationFrame(frame);
+    }
+    function stop(){
+      if (!live) return;
+      live = false;
+      cancelAnimationFrame(raf);
+      table.render(); // back to plain text
+    }
+    host.addEventListener('mouseenter', function(e){ start(e.clientX, e.clientY); });
+    host.addEventListener('mousemove', function(e){ start(e.clientX, e.clientY); });
+    host.addEventListener('mouseleave', stop);
+    host.addEventListener('touchstart', function(e){ start(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+    host.addEventListener('touchmove', function(e){ px = e.touches[0].clientX; py = e.touches[0].clientY; }, { passive: true });
+    host.addEventListener('touchend', stop);
+    host.addEventListener('touchcancel', stop);
+    return function(){ return live; };
+  }
+
+  window.dataTable = function(id, options){
+    var host = document.getElementById(id);
+    if (!host) return null;
+    options = options || {};
+    host.classList.add('data-fig');
+    var cells = [], rows = [];
+    var caption = cell('div', host, cells), list = cell('dl', host, []);
+    caption.node.className = 'data-caption';
+    list.node.className = 'data-table';
+
+    var isLive = function(){ return false; };
+    var table = {
+      add: function(row){
+        rows.push({ row: row, label: cell('dt', list.node, cells), value: cell('dd', list.node, cells) });
+        table.render();
+        return table;
+      },
+      render: function(){
+        var now = Date.now(), live = isLive();
+        put(caption, resolve(options.caption, now), false, live);
+        rows.forEach(function(r){
+          put(r.label, resolve(r.row.label, now), false, live);
+          put(r.value, resolve(r.row.value, now), r.row.html, live);
+        });
+      }
+    };
+    (options.rows || []).forEach(table.add);
+    if (!still) isLive = shimmer(host, cells, table);
+    tables.push(table);
+
+    if (!timer){
+      timer = setInterval(renderAll, 250);
+      // rows that depend on the theme update the moment it changes
+      if (window.MutationObserver) new MutationObserver(renderAll)
+        .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    }
+    return table;
+  };
+})();
+</script>
