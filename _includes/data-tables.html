@@ -23,8 +23,9 @@ over a table its text is split into one element per character, and put back when
 
 Pages: wrap each table in an element with a data-tab name, then call dataTabs() on the parent.
 The tables become pages standing in a row. One lies open; the rest are folded back at an angle
-showing a spine with their name, and clicking a spine swings that page open. PAGE, SLOT and
-ANGLE below set the open width, how much of a folded page shows, and how far it leans.
+showing a spine with their name. Moving the pointer onto a spine swings that page open (so
+does a click or tap). PAGE, SLOT and ANGLE below set the open width, how much of a folded
+page shows, and how far it leans; HOVER_MS is how long the pointer has to rest on a spine.
 
   <div id="my-pages">
     <div data-tab="first"><div id="my-table"></div></div>
@@ -70,7 +71,8 @@ border-bottom:1px solid var(--data-line);
 
 /* pages you flip through: the open one lies flat, the others lean back and show a spine */
 .data-flip{margin:32px 0 24px;max-width:100%;perspective:560px;}
-.data-flip-pages{position:relative;transform-style:preserve-3d;}
+/* the row sits in front of the folded pages in 3D, so it must not swallow the pointer */
+.data-flip-pages{position:relative;transform-style:preserve-3d;pointer-events:none;}
 .data-page{
 position:absolute;
 top:0;
@@ -82,8 +84,10 @@ background:var(--data-fold);
 border:1px solid var(--data-line);
 transform-origin:0 50%;
 cursor:pointer;
+pointer-events:auto;
 }
-.data-flip.is-ready .data-page{transition:transform .55s cubic-bezier(.22,.7,.2,1),background-color .35s;}
+/* the .45s here is FLIP_MS in the script below */
+.data-flip.is-ready .data-page{transition:transform .45s cubic-bezier(.22,.7,.2,1),background-color .35s;}
 .data-page.is-open{background:var(--data-page);cursor:auto;}
 .data-page-body{padding:12px 14px 14px 46px;opacity:0;}
 .data-page.is-open .data-page-body{opacity:1;}
@@ -256,6 +260,8 @@ cursor:pointer;
   var PAGE = 380;  // px: width of the open page
   var SLOT = 40;   // px: how much of each folded page shows
   var ANGLE = 45;  // degrees: how far a folded page leans back
+  var FLIP_MS = 450;   // how long a page takes to swing; matches the transition in the styles above
+  var HOVER_MS = 80;   // how long the pointer rests on a folded page before it opens
 
   window.dataTabs = function(id){
     var host = document.getElementById(id);
@@ -322,11 +328,43 @@ cursor:pointer;
         p.body.setAttribute('aria-hidden', side === 'open' ? 'false' : 'true');
       });
     }
+    var locked = false, unlock = null;
     function show(n, focus){
+      if (n !== current){ // let this flip finish before a hover can start another
+        locked = true;
+        clearTimeout(unlock);
+        unlock = setTimeout(function(){ locked = false; consider(); }, still ? 0 : FLIP_MS + 30);
+      }
       current = n;
       layout();
       if (focus) pages[n].tab.focus();
     }
+
+    // Hovering a folded page opens it. The pointer has to rest there for a moment, and pages
+    // swinging past the pointer mid-flip are ignored, so sweeping across the spines flips
+    // one page at a time instead of thrashing.
+    var px = null, py = null, wanted = -1, intent = null;
+    function under(){
+      if (px === null) return -1;
+      var el = document.elementFromPoint(px, py);
+      el = el && el.closest ? el.closest('.data-page') : null;
+      for (var i = 0; i < pages.length; i++) if (pages[i].el === el) return i;
+      return -1;
+    }
+    function consider(){
+      if (locked) return;
+      var n = under();
+      if (n < 0 || n === current){ clearTimeout(intent); wanted = -1; return; }
+      if (n === wanted) return;
+      wanted = n;
+      clearTimeout(intent);
+      intent = setTimeout(function(){
+        wanted = -1;
+        if (!locked && under() === n) show(n);
+      }, HOVER_MS);
+    }
+    host.addEventListener('mousemove', function(e){ px = e.clientX; py = e.clientY; consider(); });
+    host.addEventListener('mouseleave', function(){ px = py = null; wanted = -1; clearTimeout(intent); });
     // arrow keys step through the pages, Home and End jump to the ends
     host.addEventListener('keydown', function(e){
       var n = pages.map(function(p){ return p.tab; }).indexOf(document.activeElement), last = pages.length - 1;
