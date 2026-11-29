@@ -20,7 +20,7 @@ max-width:none;
 padding-left:var(--page-gutter);
 padding-right:var(--page-gutter);
 }
-.stage{max-width:1140px;margin:12px 0 24px;}
+.stage{margin:12px 0 24px;}
 .stage-intro{
 margin:0 0 36px;
 max-width:60ch;
@@ -28,9 +28,10 @@ font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
 font-size:14px;
 color:#7a7f85;
 }
-/* the scene is 72 characters wide; size the text so it spans the row, within limits */
+/* the scene is drawn small and widens to fill the row (it adds blocks of city to fit) */
 .stage-main .dh-fig{margin:0 0 48px;}
-.stage-main .dh-ascii{font-size:clamp(9px,calc((100vw - 2 * var(--page-gutter)) / 44),22px);}
+.stage-main .dh-wrap{display:block;}
+.stage-main .dh-ascii{font-size:11px;}
 .stage-row{
 display:grid;
 grid-template-columns:minmax(0,1fr);

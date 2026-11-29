@@ -87,6 +87,7 @@ html[data-theme="dark"] .dh-ascii .w1{text-shadow:0 0 6px rgba(255,209,102,.5);}
   var W = 72, H = 16, GROUND = 15, ASP = 1.75;
   var PIV = [24, 9], L1 = 15, L2 = 16;
   var TRUCK_HOME = 38, OFF = W + 4, LOADS = 3;
+  var BASE_W = 72; // the hand-drawn skyline; wider grids get extra generated blocks to the right
 
   var EXC = [
     '        .--.        ',
@@ -132,7 +133,9 @@ html[data-theme="dark"] .dh-ascii .w1{text-shadow:0 0 6px rgba(255,209,102,.5);}
 
   // one window per interior cell on alternating columns (432 Park, the thin slab, is all glass)
   var WIN = [], litN = 0, winT = 0;
-  (function(){
+  var SKY0 = SKY.slice(), BLD0 = BLD.slice();
+  function buildWindows(){
+    WIN = []; litN = 0;
     for (var y = 0; y < GROUND; y++) for (var x = 0; x < W; x++){
       var b = null;
       BLD.forEach(function(c){ if (x > c[0] && x < c[1] && y >= c[2] && (!b || c[2] < b[2])) b = c; });
@@ -142,7 +145,40 @@ html[data-theme="dark"] .dh-ascii .w1{text-shadow:0 0 6px rgba(255,209,102,.5);}
     for (var i = WIN.length - 1; i > 0; i--){ // shuffle: the first litN entries are the lit ones
       var j = Math.floor(Math.random() * (i + 1)), t = WIN[i]; WIN[i] = WIN[j]; WIN[j] = t;
     }
-  })();
+  }
+
+  // Fit the grid to the width available: keep the drawn skyline at the left and carry the
+  // city on to the right edge with plain generated blocks (same rules: walls, roofs, windows).
+  function fitWidth(){
+    var wrap = el.parentNode, probe = document.createElement('span');
+    probe.textContent = '0000000000';
+    probe.style.visibility = 'hidden';
+    el.appendChild(probe);
+    var cw = probe.getBoundingClientRect().width / 10;
+    el.removeChild(probe);
+    var cols = cw ? Math.floor(wrap.clientWidth / cw) : BASE_W;
+    cols = Math.max(BASE_W, Math.min(cols, 400));
+    if (cols === W && WIN.length) return;
+    W = cols; OFF = W + 4;
+    if (truckX > TRUCK_HOME && phase === 'away') truckX = OFF;
+
+    var rows = SKY0.map(function(r){ return (r + new Array(W + 1).join(' ')).slice(0, W).split(''); });
+    BLD = BLD0.slice();
+    var x = BASE_W - 1, seed = 7;
+    function rnd(){ seed = (seed * 9301 + 49297) % 233280; return seed / 233280; } // same city every time
+    while (x < W - 3){
+      var wd = 4 + Math.floor(rnd() * 6), xr = Math.min(x + wd, W - 1), top = 5 + Math.floor(rnd() * 6);
+      if (xr - x < 3) break;
+      for (var c = x + 1; c < xr; c++) rows[top - 1][c] = '_';
+      for (var y = top; y < GROUND; y++){ rows[y][x] = '|'; rows[y][xr] = '|'; }
+      if (top < 8 && rnd() < 0.5){ var m = Math.round((x + xr) / 2); rows[top - 2][m] = '|'; if (top > 2) rows[top - 3][m] = '|'; }
+      else if (rnd() < 0.25 && xr - x > 4) { rows[top - 2][x + 1] = '['; rows[top - 2][x + 2] = '_'; rows[top - 2][x + 3] = ']'; }
+      BLD.push([x, xr, top]);
+      x = xr + (rnd() < 0.3 ? 1 : 0);
+    }
+    SKY = rows.map(function(r){ return r.join(''); });
+    buildWindows();
+  }
   function litTarget(){
     return document.documentElement.getAttribute('data-theme') === 'dark' ? Math.round(WIN.length * 0.62) : 0;
   }
@@ -152,9 +188,11 @@ html[data-theme="dark"] .dh-ascii .w1{text-shadow:0 0 6px rgba(255,209,102,.5);}
     winT += dt;
     while (winT >= 0.016){
       winT -= 0.016;
-      if (litN < want) litN++;
-      else if (litN > want) litN--;
-      else if (want && Math.random() < 0.04){
+      // about two seconds to light or darken the whole city, however wide it is
+      var stepN = Math.max(1, Math.ceil(WIN.length / 120));
+      if (litN < want) litN = Math.min(want, litN + stepN);
+      else if (litN > want) litN = Math.max(want, litN - stepN);
+      else if (want && Math.random() < 0.04 * stepN){
         var a = Math.floor(Math.random() * want), b = want + Math.floor(Math.random() * (WIN.length - want));
         var t = WIN[a]; WIN[a] = WIN[b]; WIN[b] = t;
       }
@@ -305,7 +343,9 @@ html[data-theme="dark"] .dh-ascii .w1{text-shadow:0 0 6px rgba(255,209,102,.5);}
       + ' &nbsp;&middot;&nbsp; trucks shipped ' + shipped;
   }
 
+  fitWidth();
   init();
+  window.addEventListener('resize', fitWidth);
 
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches){
     for (var i = 0; i < 400; i++) step(1 / 60);
