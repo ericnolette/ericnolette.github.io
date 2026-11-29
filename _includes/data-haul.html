@@ -50,6 +50,7 @@ html[data-theme="dark"] .dh-ascii .w1{text-shadow:0 0 6px rgba(255,209,102,.5);}
 .dh-ascii .jt,.dh-ascii .bk{color:#5DA9FF;}
 .dh-ascii .bt{color:#48D597;}
 .dh-ascii .st{color:#ff4d5a;}
+.dh-ascii .bc{color:#ff2a2a;text-shadow:0 0 4px rgba(255,42,42,.8),0 0 10px rgba(255,42,42,.45);}
 .dh-ascii .sd{color:#7a2028;opacity:.55;}
 </style>
 
@@ -178,6 +179,24 @@ html[data-theme="dark"] .dh-ascii .w1{text-shadow:0 0 6px rgba(255,209,102,.5);}
     }
     SKY = rows.map(function(r){ return r.join(''); });
     buildWindows();
+    findBeacons();
+  }
+
+  // Red aircraft-warning lights on the tips of the towers and spires, blinking slowly the way
+  // they do across Tokyo at night. A tip is a column that rises above both its neighbours.
+  var BEACONS = [];
+  function findBeacons(){
+    var top = [];
+    for (var x = 0; x < W; x++){
+      top[x] = GROUND;
+      for (var y = 0; y < GROUND; y++) if ((SKY[y][x] || ' ') !== ' '){ top[x] = y; break; }
+    }
+    BEACONS = [];
+    for (var x2 = 1; x2 < W - 1; x2++){
+      var t = top[x2];
+      if (t <= 7 && t < top[x2 - 1] && t < top[x2 + 1])
+        BEACONS.push({ x: x2, y: Math.max(0, t - 1), phase: (x2 * 0.37) % 1 });
+    }
   }
   function litTarget(){
     return document.documentElement.getAttribute('data-theme') === 'dark' ? Math.round(WIN.length * 0.62) : 0;
@@ -300,6 +319,8 @@ html[data-theme="dark"] .dh-ascii .w1{text-shadow:0 0 6px rgba(255,209,102,.5);}
     for (var y = 0; y < H; y++){ ch.push(new Array(W).fill(' ')); cl.push(new Array(W).fill('')); }
     SKY.forEach(function(r, i){ text(0, i, r, 'sk'); });
     WIN.forEach(function(w, i){ put(w.x, w.y, ':', i < litN ? w.k : 'wo'); });
+    // each beacon is on for a third of a 1.6 s cycle, out of step with its neighbours
+    BEACONS.forEach(function(b){ if ((clock / 1.6 + b.phase) % 1 < 0.34) put(b.x, b.y, '\u2022', 'bc'); });
     for (var x = 0; x < W; x++) put(x, GROUND, '=', 'gd');
 
     pile.forEach(function(s, i){ if (s) text(PILE[i][0], 12 + i, s, 'bt'); });
