@@ -40,8 +40,10 @@ title: Welcome
 <div class="stage-main">
 {% include data-haul.html %}
 </div>
+<div class="stage-row">
 <div class="stage-side">
 {% include home-tables.html %}
+</div>
 </div>
 </div>
 

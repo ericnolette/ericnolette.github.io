@@ -1,12 +1,16 @@
 <!--
-Home page layout: data tables in a left column under the site title, the scene on the right.
-Narrower than 1420px, the two stack with the scene first.
+Home page layout, in two rows: a one-line intro and the scene across the full width, then the
+supporting blocks side by side underneath (they stack on narrow screens).
 
 Include this file once, then:
 
   <div class="stage">
+    <p class="stage-intro"> ...one line... </p>
     <div class="stage-main"> ...scene... </div>
-    <div class="stage-side"> ...tables... </div>
+    <div class="stage-row">
+      <div> ...first block... </div>
+      <div> ...second block... </div>
+    </div>
   </div>
 -->
 <style>
@@ -16,18 +20,26 @@ max-width:none;
 padding-left:var(--page-gutter);
 padding-right:var(--page-gutter);
 }
-.stage{
+.stage{max-width:1140px;margin:12px 0 24px;}
+.stage-intro{
+margin:0 0 36px;
+max-width:60ch;
+font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+font-size:14px;
+color:#7a7f85;
+}
+/* the scene is 72 characters wide; size the text so it spans the row, within limits */
+.stage-main .dh-fig{margin:0 0 48px;}
+.stage-main .dh-ascii{font-size:clamp(9px,calc((100vw - 2 * var(--page-gutter)) / 44),22px);}
+.stage-row{
 display:grid;
 grid-template-columns:minmax(0,1fr);
-max-width:1140px;
-margin:18px 0 24px;
+row-gap:40px;
 }
-.stage .dh-fig,
+.stage-row > *{min-width:0;}
 .stage .data-fig,
-.stage .data-flip{margin-top:0;}
-@media screen and (min-width:1420px){
-.stage{grid-template-columns:max-content minmax(0,1fr);column-gap:40px;align-items:start;}
-.stage-side{grid-column:1;grid-row:1;}
-.stage-main{grid-column:2;grid-row:1;justify-self:end;}
+.stage .data-flip{margin-top:0;margin-bottom:0;}
+@media screen and (min-width:900px){
+.stage-row{grid-template-columns:max-content minmax(0,max-content);column-gap:72px;align-items:start;}
 }
 </style>

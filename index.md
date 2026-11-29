@@ -11,7 +11,6 @@
     display: flex;
     justify-content: flex-start; /* sits at the left, above the data panels */
     align-items: flex-start;
-    margin-bottom: 18px;
   }
   .container pre {
     margin: 0 0 0 -2ch; /* the box is drawn two characters in; pull it flush with the panels */
@@ -60,10 +59,13 @@
 <body>
 {% include stage.html %}
 <div class="stage">
+<p class="stage-intro">datamachines &mdash; small machines, live data, drawn in text.</p>
 <div class="stage-main">
 {% include data-haul.html %}
 </div>
-<div class="stage-side">
+<div class="stage-row">
+<div class="stage-status">
+<div class="data-caption">Fig 1. Status &mdash; DATAMACHINE-001-1</div>
 <div class="container">
   <div>
     <pre>
@@ -93,7 +95,10 @@
 
   </div>
 </div>
+</div>
+<div class="stage-side">
 {% include home-tables.html %}
+</div>
 </div>
 </div>
 <script>
